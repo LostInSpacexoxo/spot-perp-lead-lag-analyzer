@@ -28,7 +28,9 @@ function mean(values: number[]) {
 	return values.reduce((a, b) => a + b, 0) / values.length;
 }
 function center(values: number[]) {
-	const avg = mean(values);
+	const avg = values.every((x) => x === values[0])
+		? (values[0] ?? 0)
+		: mean(values);
 	return values.map((x) => x - avg);
 }
 function dot(a: number[], b: number[]) {
@@ -62,9 +64,12 @@ function pearson(x: number[], y: number[]) {
 	const scale = Math.sqrt(dot(a, a) * dot(b, b));
 	return scale > 0 ? Math.max(-1, Math.min(1, dot(a, b) / scale)) : null;
 }
-export function crossCorrelation(a: Values, b: Values, maxLag = 5) {
+function validateLag(maxLag: number) {
 	if (!Number.isInteger(maxLag) || maxLag < 0 || maxLag > 1000)
 		throw new RangeError("maxLag must be an integer from 0 to 1000");
+}
+export function crossCorrelation(a: Values, b: Values, maxLag = 5) {
+	validateLag(maxLag);
 	const lags = Array.from({ length: 2 * maxLag + 1 }, (_, i) => {
 		const lag = i - maxLag;
 		const { x, y } = overlap(a, b, lag);
@@ -86,6 +91,12 @@ export function crossCorrelation(a: Values, b: Values, maxLag = 5) {
 		}
 		const opposite = lags[maxLag - lag]?.correlation;
 		if (lag > 0 && valid(opposite)) differences.push(correlation - opposite);
+	}
+	// Do not award a directional win when opposite lags tie.
+	if (peakLag && peakCorrelation !== null) {
+		const mirror = lags[maxLag - peakLag]?.correlation;
+		if (valid(mirror) && Math.abs(mirror - peakCorrelation) <= 1e-12)
+			peakLag = null;
 	}
 	return {
 		lags,
@@ -145,6 +156,7 @@ export function analyze(
 	series: readonly Series[],
 	{ interval = "1m", maxLag = 5 }: Options = {},
 ) {
+	validateLag(maxLag);
 	const step = minutes[interval] * 60000;
 	if (!step) throw new Error("Unsupported interval");
 	const buckets = series.map(({ candles }) => {
@@ -168,6 +180,9 @@ export function analyze(
 		throw new RangeError(
 			"Window exceeds 100000 buckets, check timestamps in milliseconds",
 		);
+	const venues = new Map(
+		series.map((s) => [s.exchange, { id: s.exchange, wins: 0, losses: 0 }]),
+	);
 	const markets = series.map(({ exchange, market }, i) => {
 		const prices = Array.from(
 			{ length },
@@ -175,6 +190,7 @@ export function analyze(
 		);
 		return {
 			id: `${exchange}:${market}`,
+			venue: venues.get(exchange),
 			market,
 			prices,
 			returns: logReturns(prices),
@@ -192,6 +208,10 @@ export function analyze(
 			if (led) {
 				first.wins++;
 				second.losses++;
+				if (first.venue && second.venue && first.venue !== second.venue) {
+					first.venue.wins++;
+					second.venue.losses++;
+				}
 			}
 			return {
 				a: a.id,
@@ -215,11 +235,13 @@ export function analyze(
 					...basisStats(s.prices, p.prices),
 				})),
 		);
-	const ranking = markets
-		.map(({ id, wins, losses }) => ({ id, wins, losses, net: wins - losses }))
-		.sort(
-			(a, b) => b.net - a.net || b.wins - a.wins || a.id.localeCompare(b.id),
-		);
+	function rank(items: { id: string; wins: number; losses: number }[]) {
+		return items
+			.map(({ id, wins, losses }) => ({ id, wins, losses, net: wins - losses }))
+			.sort(
+				(a, b) => b.net - a.net || b.wins - a.wins || a.id.localeCompare(b.id),
+			);
+	}
 	return {
 		interval,
 		maxLag,
@@ -227,7 +249,8 @@ export function analyze(
 		end: length ? end * step : null,
 		pairs,
 		basis,
-		ranking,
+		ranking: rank(markets),
+		venueRanking: rank([...venues.values()]),
 	};
 }
 export type Analysis = ReturnType<typeof analyze>;

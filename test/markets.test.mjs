@@ -56,38 +56,35 @@ function mockData(url, body) {
 	throw new Error("unhandled venue");
 }
 for (const venue of exchanges) {
-	test(
-		`${venue} uses both public SDK paths and normalizes timestamps and closes`,
-		async (t) => {
-			t.mock.method(Date, "now", () => now);
-			const calls = [];
-			t.mock.method(globalThis, "fetch", async (url, init) => {
-				calls.push(url);
-				const body = JSON.parse(init.body || "{}");
-				return Response.json(mockData(url, body));
-			});
-			const quote =
-				venue === "kraken"
-					? "USD"
-					: ["hyperliquid", "coinbase"].includes(venue)
-						? "USDC"
-						: "USDT";
-			const { series, issues } = await fetchMarkets({
-				symbol: `BTC/${quote}`,
-				exchanges: [venue],
-			});
-			assert.deepEqual(issues, [], calls.join("\n"));
-			assert.equal(series.length, 2);
-			for (const s of series)
-				assert.deepEqual(
-					s.candles,
-					candles.map(([time, , , , close]) => ({
-						time,
-						close: Number(close),
-					})),
-				);
-		},
-	);
+	test(`${venue} uses both public SDK paths and normalizes timestamps and closes`, async (t) => {
+		t.mock.method(Date, "now", () => now);
+		const calls = [];
+		t.mock.method(globalThis, "fetch", async (url, init) => {
+			calls.push(url);
+			const body = JSON.parse(init.body || "{}");
+			return Response.json(mockData(url, body));
+		});
+		const quote =
+			venue === "kraken"
+				? "USD"
+				: ["hyperliquid", "coinbase"].includes(venue)
+					? "USDC"
+					: "USDT";
+		const { series, issues } = await fetchMarkets({
+			symbol: `BTC/${quote}`,
+			exchanges: [venue],
+		});
+		assert.deepEqual(issues, [], calls.join("\n"));
+		assert.equal(series.length, 2);
+		for (const s of series)
+			assert.deepEqual(
+				s.candles,
+				candles.map(([time, , , , close]) => ({
+					time,
+					close: Number(close),
+				})),
+			);
+	});
 }
 test("filters open bars, isolates SDK errors and suppresses error details", async (t) => {
 	t.mock.method(Date, "now", () => now);

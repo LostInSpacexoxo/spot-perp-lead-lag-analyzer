@@ -79,3 +79,17 @@ test("own lag controlled directional return predictability", () => {
 	assert.ok(predictability(delayed, moves) < 0.2);
 	assert.equal(predictability(moves, moves), null);
 });
+test("venue ranking excludes internal pairs and avoids directional tie bias", () => {
+	const a = series("a", "spot", moves),
+		b = series("b", "perp", [0, ...moves.slice(0, -1)]);
+	assert.deepEqual(analyze([a, { ...b, exchange: "a" }, b]).venueRanking, [
+		{ id: "a", wins: 1, losses: 0, net: 1 },
+		{ id: "b", wins: 0, losses: 1, net: -1 },
+	]);
+	assert.equal(
+		crossCorrelation([1, -1, 1, -1], [-1, 1, -1, 1], 1).peakLag,
+		null,
+	);
+	assert.equal(basisStats(Array(8).fill(10), Array(8).fill(11)).zScore, null);
+	assert.throws(() => analyze([], { maxLag: -1 }), RangeError);
+});
