@@ -93,3 +93,13 @@ test("venue ranking excludes internal pairs and avoids directional tie bias", ()
 	assert.equal(basisStats(Array(8).fill(10), Array(8).fill(11)).zScore, null);
 	assert.throws(() => analyze([], { maxLag: -1 }), RangeError);
 });
+test("scaled copies of the target lag cannot explain additional variance", () => {
+	const returns = [1, 4, 2, 7, 5, 8, 0, 9];
+	assert.equal(
+		predictability(
+			returns.map((a) => a * 0.1),
+			returns.map((a) => a * 0.7),
+		),
+		null,
+	);
+});

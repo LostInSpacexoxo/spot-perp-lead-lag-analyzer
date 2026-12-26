@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchMarkets, exchanges } from "../dist/index.js";
+import { fetchMarkets, exchanges, scan } from "../dist/index.js";
 import { rows, prices, metadata, now } from "./fixtures.mjs";
 
 const candles = rows();
@@ -100,4 +100,27 @@ test("filters open bars, isolates SDK errors and suppresses error details", asyn
 	assert.equal(result.series[0].candles.length, 6);
 	assert.equal(result.issues.length, 1);
 	assert.doesNotMatch(JSON.stringify(result), /private details/);
+});
+test("HTX requests 60-minute spot and swap candles for hourly analysis", async (t) => {
+	const periods = [];
+	t.mock.method(globalThis, "fetch", async (url) => {
+		periods.push(new URL(url).searchParams.get("period"));
+		return Response.json({ status: "ok", data: [] });
+	});
+	await fetchMarkets({
+		symbol: "BTC/USDT",
+		exchanges: ["htx"],
+		interval: "1h",
+	});
+	assert.deepEqual(periods, ["60min", "60min"]);
+});
+test("scan rejects impossible lags before attempting SDK reads", async (t) => {
+	const fetch = t.mock.method(globalThis, "fetch", async () =>
+		Response.json([]),
+	);
+	await assert.rejects(
+		scan({ symbol: "BTC/USDT", limit: 8, maxLag: 5 }),
+		/max-lag/,
+	);
+	assert.equal(fetch.mock.callCount(), 0);
 });

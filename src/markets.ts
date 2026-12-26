@@ -287,15 +287,16 @@ async function read(
 		}
 		case "htx": {
 			const instrument = spot ? symbol.toLowerCase() : pair;
+			const htxPeriod = period === "1hour" ? "60min" : period;
 			const r = spot
 				? await new HtxSpot(options, network).getKlines({
 						symbol: instrument,
-						period,
+						period: htxPeriod,
 						size: count,
 					})
 				: await new HtxPerp(options, network).getLinearSwapKlines({
 						contract_code: instrument,
-						period,
+						period: htxPeriod,
 						size: count,
 					});
 			return result(

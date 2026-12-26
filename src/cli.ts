@@ -51,11 +51,7 @@ async function main(args: string[]) {
 		throw new Error("Unsupported format");
 	const limit = integer(values.limit);
 	const maxLag =
-		values["max-lag"] === undefined
-			? Math.min(5, limit - 4)
-			: integer(values["max-lag"]);
-	if (limit < 4 || limit > 299 || maxLag > limit - 4)
-		throw new Error("Expected 4 to 299 bars and max-lag <= limit minus 4");
+		values["max-lag"] === undefined ? undefined : integer(values["max-lag"]);
 	const venues =
 		values.exchanges === "all"
 			? exchanges

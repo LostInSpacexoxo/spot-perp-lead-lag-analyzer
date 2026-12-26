@@ -128,9 +128,14 @@ export function predictability(source: Values, target: Values) {
 	function residual(values: number[]) {
 		const v = center(values),
 			beta = dot(v, z) / zz;
-		return v.map((a, i) => a - beta * (z[i] ?? 0));
+		const errors = v.map((a, i) => a - beta * (z[i] ?? 0));
+		// Avoid treating rounding noise from a collinear fit as a predictor.
+		return dot(errors, errors) <= Number.EPSILON * dot(v, v) ? null : errors;
 	}
-	const r = pearson(residual(x), residual(y));
+	const sourceErrors = residual(x),
+		targetErrors = residual(y);
+	if (!sourceErrors || !targetErrors) return null;
+	const r = pearson(sourceErrors, targetErrors);
 	return r === null ? null : r * r;
 }
 

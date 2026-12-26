@@ -16,6 +16,10 @@ export interface Report extends Analysis {
 export async function scan(
 	options: RequestOptions & { maxLag?: number },
 ): Promise<Report> {
+	const maxAllowed = (options.limit ?? 120) - 4;
+	const maxLag = options.maxLag ?? Math.min(5, maxAllowed);
+	if (!Number.isInteger(maxLag) || maxLag < 0 || maxLag > maxAllowed)
+		throw new RangeError("Expected 4 to 299 bars and max-lag <= limit minus 4");
 	const { symbol, interval, limit, series, issues } =
 		await fetchMarkets(options);
 	return {
@@ -28,7 +32,7 @@ export async function scan(
 			bars: candles.length,
 		})),
 		issues,
-		...analyze(series, { interval, maxLag: options.maxLag }),
+		...analyze(series, { interval, maxLag }),
 	};
 }
 type Cell = number | string | null;
